@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herdr @ Dynamic Yield</title>
+<style>
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+:root {
+  --red: #EB001B; --yellow: #F79E1B; --orange: #FF5F00;
+  --ink: #141413; --ink2: #3D3B38; --muted: #6E6B66; --line: #E2DDD8;
+  --warm: #F3F0EE; --paper: #FCFBFA; --card: #FFFFFF;
+  --green: #2F8F5B; --idle: #9A958F;
+  --sans: "Mark for MC", "Mark", "Inter", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #E9E4DF; font-family: var(--sans); color: var(--ink); overflow: hidden; }
+
+#deck { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 0 0; }
+.slide {
+  position: absolute; inset: 0; width: 1600px; height: 900px; overflow: hidden;
+  background: var(--paper); padding: 84px 110px 110px; display: none; flex-direction: column;
+  box-shadow: 0 10px 40px rgba(20,20,19,.12);
+}
+.slide.active { display: flex; }
+.slide.warm { background: var(--warm); }
+.slide.ink { background: var(--ink); color: var(--paper); }
+
+/* chrome */
+.footer { position: absolute; left: 110px; right: 110px; bottom: 34px; display: flex; align-items: center; gap: 14px; font-size: 18px; color: var(--muted); font-weight: 500; }
+.footer .num { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ink .footer { color: #A9A49E; }
+.mark { display: inline-block; position: relative; width: 38px; height: 24px; flex: none; }
+.mark svg { width: 100%; height: 100%; display: block; }
+
+/* type */
+.kicker { font-size: 22px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--orange); margin-bottom: 18px; }
+h1 { font-size: 108px; line-height: 1.0; font-weight: 800; letter-spacing: -.035em; }
+h2 { font-size: 64px; line-height: 1.06; font-weight: 800; letter-spacing: -.025em; margin-bottom: 36px; }
+h3 { font-size: 30px; font-weight: 700; margin-bottom: 10px; }
+p.lead { font-size: 36px; line-height: 1.35; color: var(--ink2); max-width: 1150px; }
+ul.b { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+ul.b li { font-size: 34px; line-height: 1.3; padding-left: 46px; position: relative; color: var(--ink2); }
+ul.b li::before { content: ""; position: absolute; left: 0; top: .32em; width: 22px; height: 22px; border-radius: 50%; background: var(--orange); }
+ul.b li:nth-child(3n+1)::before { background: var(--red); }
+ul.b li:nth-child(3n+2)::before { background: var(--yellow); }
+ul.b.sm li { font-size: 28px; }
+b, strong { color: var(--ink); font-weight: 700; }
+.ink b { color: #fff; }
+code, .mono { font-family: var(--mono); font-size: .86em; background: var(--warm); padding: .08em .35em; border-radius: 8px; }
+.warm code { background: #E7E1DB; }
+pre { font-family: var(--mono); font-size: 25px; line-height: 1.55; background: var(--ink); color: #F3F0EE; padding: 28px 34px; border-radius: 22px; white-space: pre; overflow: hidden; }
+pre .c { color: #A9A49E; } pre .o { color: var(--yellow); } pre .r { color: #FF7A59; }
+.credit { position: absolute; right: 110px; bottom: 72px; font-size: 15px; color: var(--muted); }
+
+/* layout helpers */
+.row { display: flex; gap: 56px; align-items: center; flex: 1; min-height: 0; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+.grow { flex: 1; }
+.shot { border-radius: 20px; box-shadow: 0 14px 40px rgba(20,20,19,.18); display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.media { flex: 1.35; min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+.cards { display: grid; gap: 26px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 30px 32px; }
+.warm .card { border-color: #E4DED8; }
+.cards.big .card p { font-size: 28px; }
+.card p { font-size: 24px; line-height: 1.4; color: var(--ink2); }
+.pill { display: inline-flex; align-items: center; gap: 12px; padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 28px; background: var(--card); border: 1px solid var(--line); }
+.dot { width: 18px; height: 18px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* decorative circles */
+.circles { position: absolute; pointer-events: none; }
+.circles .c1, .circles .c2 { position: absolute; border-radius: 50%; }
+
+/* tables */
+table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 24px; }
+table.cmp th, table.cmp td { padding: 13px 18px; text-align: left; border-bottom: 1px solid var(--line); }
+table.cmp th { font-size: 20px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+table.cmp td:first-child { font-weight: 600; color: var(--ink); }
+table.keys td:first-child { white-space: nowrap; }
+table.cmp th.h, table.cmp td.h { background: #FFF1E8; }
+table.cmp tr:first-child th.h { border-radius: 16px 16px 0 0; color: var(--orange); }
+.y { color: var(--green); font-weight: 700; } .n { color: #B5AFA9; } .p { color: #B9770E; font-weight: 600; }
+
+/* notes */
+.notes { display: none; }
+#notes {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; display: none; z-index: 10;
+  background: rgba(20,20,19,.94); color: #F3F0EE; font: 18px/1.5 var(--sans); padding: 18px 28px 22px;
+}
+#notes.on { display: block; }
+#notes .t { color: var(--yellow); font-weight: 700; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+#hint { position: fixed; right: 16px; top: 12px; font: 13px var(--sans); color: #8A857F; opacity: .8; z-index: 11; }
+#progress { position: fixed; left: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--red), var(--orange), var(--yellow)); z-index: 12; transition: width .25s; }
+
+@media print {
+  @page { size: 1600px 900px; margin: 0; }
+  html, body { overflow: visible; background: #fff; height: auto; }
+  #deck { position: static; transform: none !important; width: 1600px; height: auto; }
+  .slide { display: flex !important; position: relative; page-break-after: always; break-after: page; box-shadow: none; }
+  #notes, #hint, #progress { display: none !important; }
+  video, video.shot { display: none !important; }
+  .print-poster { display: block !important; }
+}
+.print-poster { display: none; }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="hint">← → navigate · f fullscreen · n notes</div>
+<div id="deck">
+
+<!-- 1 -->
+<section class="slide" data-title="Herdr: all your agents, one window">
+  <div class="circles" style="right:110px; top:200px; width:665px; height:420px;"><svg viewBox="0 0 152 96" style="width:100%;height:100%;display:block" aria-hidden="true"><circle cx="48" cy="48" r="48" fill="#EB001B"/><circle cx="104" cy="48" r="48" fill="#F79E1B"/><path d="M76 9.01A48 48 0 0 1 76 86.99A48 48 0 0 1 76 9.01Z" fill="#FF5F00"/></svg></div>
+  <div style="margin-top:110px; max-width:820px; position:relative;">
+    <div class="kicker">Dev tools · show &amp; tell</div>
+    <h1>Herdr</h1>
+    <p class="lead" style="margin-top:28px; font-size:44px; color:var(--ink); font-weight:600; line-height:1.2;">All your coding agents.<br>One window.</p>
+    <p class="lead" style="margin-top:30px; font-size:28px; color:var(--muted);">A terminal app built around agents: what it is, how it compares, and how our team uses it.</p>
+  </div>
+  <aside class="notes">Hi all. Today, a quick 15 minutes on Herdr, the app I now use for all my agent work. Many of us run Copilot CLI, Claude Code or Codex in a few terminal tabs. Herdr is a desktop app built for exactly that. I'll show what it is, what it adds compared to iTerm or VS Code, where it does NOT replace your IDE, and at the end how to install our team setup in one line.</aside>
+</section>
+
+<!-- 2 -->
+<section class="slide warm" data-title="The problem: many agents, many tabs">
+  <div class="kicker">Why</div>
+  <h2>One agent is easy.<br>Five agents is chaos.</h2>
+  <div class="row" style="align-items:flex-start;">
+    <ul class="b grow">
+      <li>Which tab is which <b>repo</b>?</li>
+      <li>Which agent is still <b>working</b>?</li>
+      <li>Which one is <b>waiting for my approval</b>?</li>
+      <li>Which one <b>finished</b> while I was in Slack?</li>
+    </ul>
+    <ul class="b grow">
+      <li>Where is the <b>dev server</b>? The test output?</li>
+      <li>What survives if I <b>close the window</b>?</li>
+      <li>What about agents on a <b>remote box</b>?</li>
+    </ul>
+  </div>
+  <aside class="notes">Running one agent is easy: open a terminal, start Copilot, give it a task. Once you run several in parallel, you're juggling: which tab is which project, who's blocked on an approval, who finished ten minutes ago while I was in a meeting. Plain terminal tabs only solve "where is it". Herdr solves the rest. (List adapted from Flavio Copes' guide.)</aside>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-title="What is Herdr? (1-minute intro video)">
+  <div class="kicker">What is it</div>
+  <h2 style="margin-bottom:26px;">Herdr in one minute</h2>
+  <div class="row">
+    <div class="col" style="flex:.8; gap:22px;">
+      <ul class="b sm">
+        <li><b>Desktop app</b> (Herdr.app): spaces, tabs, panes, sidebar</li>
+        <li><b>herdr-core</b> (<code>hc</code>): runs every terminal &amp; agent</li>
+        <li>Also: a <b>terminal (TUI) app</b> and a <b>mobile app</b></li>
+        <li>Open source, Apache 2.0 · macOS, Linux, Windows</li>
+      </ul>
+    </div>
+    <div class="media">
+      <video class="shot" controls muted loop playsinline preload="metadata" poster="assets/intro-poster.jpg" style="width:100%;">
+        <source src="assets/intro.mp4" type="video/mp4">
+      </video>
+      <img class="shot print-poster" src="assets/intro-poster.jpg" alt="Herdr intro poster">
+    </div>
+  </div>
+  <div class="credit">Video: Flavio Copes, flaviocopes.com/herdr</div>
+  <aside class="notes">Play the one-minute intro (it's muted; just narrate). Key idea: Herdr is two programs. The window, Herdr.app, only arranges things. herdr-core, the hc command, actually runs every terminal and agent in the background. There's also a terminal version for SSH-only boxes and a phone app. All open source, Apache 2.0. Note the guide's screenshots are mostly the terminal app; the desktop app has the same concepts with a native UI.</aside>
+</section>
+
+<!-- 4 -->
+<section class="slide warm" data-title="The mental model: space → tab → pane → agent">
+  <div class="kicker">Mental model</div>
+  <h2>Four words to learn</h2>
+  <div class="cards" style="grid-template-columns: repeat(4, 1fr); margin-top:10px;">
+    <div class="card"><span class="dot" style="background:var(--red); width:44px; height:44px;"></span><h3 style="margin-top:22px;">Space</h3><p>One project, on one machine. Usually one repo.</p></div>
+    <div class="card"><span class="dot" style="background:var(--orange); width:44px; height:44px;"></span><h3 style="margin-top:22px;">Tab</h3><p>One piece of work in that space: "fix login", "dev server".</p></div>
+    <div class="card"><span class="dot" style="background:var(--yellow); width:44px; height:44px;"></span><h3 style="margin-top:22px;">Pane</h3><p>A real terminal (or a panel) — split right / down, zoom, swap.</p></div>
+    <div class="card"><span class="dot" style="background:var(--ink); width:44px; height:44px;"></span><h3 style="margin-top:22px;">Agent</h3><p>A terminal whose program reports a status. Copilot, Claude, Codex…</p></div>
+  </div>
+<pre style="margin-top:38px; font-size:24px;"><span class="o">space</span>  periodic-feed-parser            <span class="c"># one repo</span>
+ ├─ <span class="o">tab</span>  fix-retry-bug   → <span class="o">pane</span> copilot (agent) │ <span class="o">pane</span> pytest -f
+ └─ <span class="o">tab</span>  review          → <span class="o">pane</span> claude (agent)</pre>
+  <aside class="notes">Only four words. A space is a project — typically one repo, on one machine. A tab is one piece of work. Panes are real terminals you split side by side; a pane can also be a panel like a file viewer. And an agent is just a terminal whose program reports its status. Everything else in Herdr builds on these four.</aside>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-title="Agent status at a glance">
+  <div class="kicker">The killer feature</div>
+  <h2>Every agent tells you how it's doing</h2>
+  <div style="display:flex; gap:22px; flex-wrap:wrap; margin:6px 0 40px;">
+    <span class="pill"><span class="dot" style="background:var(--red)"></span>blocked — needs you</span>
+    <span class="pill"><span class="dot" style="background:var(--green)"></span>done — finished, not seen yet</span>
+    <span class="pill"><span class="dot" style="background:var(--yellow)"></span>working</span>
+    <span class="pill"><span class="dot" style="background:var(--idle)"></span>idle</span>
+  </div>
+  <ul class="b">
+    <li>Status <b>rolls up</b>: agent → tab → space. Most urgent wins: <b>blocked &gt; done &gt; working &gt; idle</b></li>
+    <li>A background space lights up when one of its agents needs you</li>
+    <li>"done" turns into "idle" once you look at it</li>
+    <li>Reported by the agent itself (OSC 7501) — not guessed from screen text</li>
+  </ul>
+  <aside class="notes">This is why I switched. Every agent shows one of four states. Blocked: it's waiting on an approval or question — that's red. Done: it finished while I wasn't looking. Working, and idle. States roll up, so a space in the sidebar shows the most urgent of its agents — I can leave a space in the background and it will light up when it needs me. In herdr-core, the agent reports its state directly instead of Herdr guessing from the screen.</aside>
+</section>
+
+<!-- 6 -->
+<section class="slide warm" data-title="Sub-agents: agents that start agents">
+  <div class="kicker">Sub-agents</div>
+  <h2>Agents can start (and steer) other agents</h2>
+  <div class="row" style="align-items:flex-start;">
+    <ul class="b sm" style="flex:1;">
+      <li>An agent runs <code>hc run</code> → the child is recorded with its <b>parent</b></li>
+      <li>Children show <b>under their parent</b> in the sidebar — no extra pane needed</li>
+      <li><b>Peek</b> at one, or <b>Keep</b> it as a real tab</li>
+      <li>Parent is notified when a child <b>needs you</b> or exits</li>
+    </ul>
+<pre style="flex:1.15; font-size:21px;"><span class="c"># start a reviewer in the background</span>
+hc run --bg --name review codex \
+  <span class="o">"review src/x.rs. Done: hc send $HC_TERMINAL_ID"</span>
+
+<span class="c"># steer it while it runs</span>
+hc send review <span class="o">"also check the tests"</span>
+
+<span class="c"># wait for it, then read its answer</span>
+hc wait review
+hc read review --lines 50</pre>
+  </div>
+  <div class="credit">Example: herdr-core docs via flaviocopes.com/herdr</div>
+  <aside class="notes">Agents can drive Herdr too. A coordinator agent can start a reviewer with hc run, send it more instructions, wait for it and read the result. Herdr remembers who started whom, so sub-agents show nested under their parent in the sidebar, without cluttering your tabs. You can peek at one or promote it to a real tab. By default, children stop when the parent stops.</aside>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-title="Terminals that survive closing the window">
+  <div class="kicker">herdr-core</div>
+  <h2>Close the window.<br>Your agents keep working.</h2>
+  <div class="row" style="align-items:flex-start;">
+    <ul class="b sm" style="flex:1;">
+      <li>Terminals live in <b>herdr-core</b>, not in the window</li>
+      <li>Quit, update or even crash the app → <b>nothing stops</b></li>
+      <li><code>hc update</code> updates the core with terminals still running</li>
+      <li>Reboot? Panes come back as shells in their last folder</li>
+      <li>Close a <b>pane/tab</b> = stop what's in it (on purpose)</li>
+    </ul>
+<pre style="flex:1; font-size:22px;">hc ls              <span class="c"># live terminals</span>
+hc attach t3       <span class="c"># take over</span>
+hc read t3         <span class="c"># print screen</span>
+hc send t3 <span class="o">"run the tests"</span>
+hc wait t3         <span class="c"># until idle</span></pre>
+  </div>
+  <aside class="notes">Like tmux, but you don't have to think about it. The window is just a client. Your agents run in herdr-core. I can quit Herdr, it can auto-update overnight, and my long-running agent is still there in the morning. The hc command gives you the same control from any shell: list, attach, read the screen, send text, wait. A machine reboot is the exception: panes come back as shells in the right folder, but the agent isn't restarted.</aside>
+</section>
+
+<!-- 8 -->
+<section class="slide warm" data-title="Remote machines over SSH">
+  <div class="kicker">Remote</div>
+  <h2>Remote boxes feel local</h2>
+  <div class="row" style="align-items:flex-start;">
+    <ul class="b sm" style="flex:1;">
+      <li>Add any host from your <b>~/.ssh/config</b> (Add machine)</li>
+      <li>A space can live on <b>another machine</b>; sidebar groups by machine</li>
+      <li>Programs &amp; files stay remote; you see them <b>beside local ones</b></li>
+      <li>No Herdr account, no cloud relay — <b>just SSH</b></li>
+      <li>Mobile app: check / answer agents from your phone</li>
+    </ul>
+<pre style="flex:1; font-size:23px;"><span class="c"># add a machine you can already ssh to</span>
+hc machine add my-ssh-host --name box
+
+<span class="c"># run something there</span>
+hc run --on box --cwd /srv/app cargo test
+
+<span class="c"># one command, exact output</span>
+hc exec --on box git status</pre>
+  </div>
+  <div class="credit">Example: flaviocopes.com/herdr</div>
+  <aside class="notes">Any machine you can already SSH into can be added. Then a space can live on that machine: its terminals, agents and files stay there, but they show up in the same sidebar as your local ones. There's no Herdr account or server in the middle, it's plain SSH. That's handy for a dev VM or a GPU box. There's also a phone app that connects the same way, for quickly approving something.</aside>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-title="Git worktrees as spaces">
+  <div class="kicker">Parallel work</div>
+  <h2>One branch per agent, with worktrees</h2>
+  <div class="row" style="align-items:flex-start;">
+    <ul class="b" style="flex:1.2;">
+      <li><b>New worktree</b> from the space menu or <b>+</b> → new branch, new folder, new space</li>
+      <li>Sidebar <b>nests</b> it under its repo with branch, ahead/behind, uncommitted changes</li>
+      <li>Two agents no longer edit the <b>same checkout</b></li>
+      <li><b>Remove worktree</b> when the PR is merged</li>
+    </ul>
+    <div class="card" style="flex:.9; font-family:var(--mono); font-size:24px; line-height:1.9;">
+      <div><span class="dot" style="background:var(--red)"></span>&nbsp; periodic-feed-parser <span style="color:var(--muted)">main</span></div>
+      <div style="padding-left:28px;">└ <span class="dot" style="background:var(--yellow)"></span>&nbsp; fix-retry <span style="color:var(--muted)">↑2 ●3</span></div>
+      <div style="padding-left:28px;">└ <span class="dot" style="background:var(--green)"></span>&nbsp; DY-1234-docs <span style="color:var(--muted)">↑1</span></div>
+      <div style="color:var(--muted); font-size:19px; margin-top:12px; font-family:var(--sans);">~/.herdr/worktrees/&lt;repo&gt;/&lt;branch&gt;</div>
+    </div>
+  </div>
+  <aside class="notes">Running two agents in the same checkout means they can step on each other's files. Herdr makes git worktrees a one-click thing: New worktree creates a branch and a separate folder, and opens it as its own space, nested under the repo in the sidebar with its branch and change counts. Each agent gets its own branch, you open a PR per agent, and you remove the worktree when it's merged. Herdr doesn't magically solve merge conflicts, but it makes isolation cheap.</aside>
+</section>
+
+<!-- 10 -->
+<section class="slide warm" data-title="Files and Changes panels">
+  <div class="kicker">Beside your agents</div>
+  <h2>Files &amp; Changes, right next to the agent</h2>
+  <div class="cards" style="grid-template-columns: 1fr 1fr; flex:1;">
+    <div class="card">
+      <h3>📁 Files</h3>
+      <ul class="b" style="margin-top:22px; gap:20px;">
+        <li>Tree of the space's folder, live updated</li>
+        <li>Preview / edit a file with syntax colours</li>
+        <li><b>Drag a file into the agent</b> → its path is pasted</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>± Changes</h3>
+      <ul class="b" style="margin-top:22px; gap:20px;">
+        <li>What the agent changed: a live <b>git diff</b></li>
+        <li>Review before you commit</li>
+        <li>Commit from the panel</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">You don't need to jump to the IDE just to see what the agent touched. The Files panel shows the folder of the current space; you can preview or quickly edit, and drag a file onto the agent to give it the path. The Changes panel is a live git diff of the working tree — I review the agent's work there and commit. For a deep review I still open the IDE, more on that later.</aside>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-title="Notifications and sounds">
+  <div class="kicker">Attention</div>
+  <h2>It pings you when an agent needs you</h2>
+  <div class="row">
+    <ul class="b" style="flex:1;">
+      <li>A <b>sound + toast</b> when an agent is blocked, or finishes while you look elsewhere</li>
+      <li>Click the toast → jump straight to that agent</li>
+      <li><code>cmd-]</code> / <code>cmd-[</code>: next / previous agent</li>
+      <li>Your own sounds, or off: <b>Settings › Alerts</b></li>
+    </ul>
+    <div style="flex:.8; display:flex; flex-direction:column; gap:22px;">
+      <div class="card" style="display:flex; gap:20px; align-items:center; box-shadow:0 14px 40px rgba(20,20,19,.12);">
+        <span class="dot" style="background:var(--red); width:24px; height:24px;"></span>
+        <div><div style="font-weight:700; font-size:28px;">Copilot needs you</div><div style="color:var(--muted); font-size:22px;">periodic-feed-parser / fix-retry</div></div>
+      </div>
+      <div class="card" style="display:flex; gap:20px; align-items:center; box-shadow:0 14px 40px rgba(20,20,19,.12);">
+        <span class="dot" style="background:var(--green); width:24px; height:24px;"></span>
+        <div><div style="font-weight:700; font-size:28px;">Claude finished</div><div style="color:var(--muted); font-size:22px;">herdr-app / review</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Because Herdr knows each agent's state, it can tell you when to come back. When an agent gets blocked, or finishes while you're in another window, you get a sound and a toast; click it and you land on that agent. Keyboard: cmd-right-bracket cycles through agents. That's what lets me kick off three tasks and go do something else.</aside>
+</section>
+
+<!-- 12 -->
+<section class="slide warm" data-title="Command palette and keys">
+  <div class="kicker">Keyboard</div>
+  <h2>Mouse-friendly. Keyboard-fast.</h2>
+  <div class="row" style="align-items:flex-start;">
+    <table class="cmp keys" style="flex:1.2; font-size:26px;">
+      <tr><td><code>cmd-shift-p</code></td><td>Command palette — every command</td></tr>
+      <tr><td><code>cmd-t</code> · <code>cmd-n</code></td><td>New tab · new space</td></tr>
+      <tr><td><code>cmd-d</code> · <code>cmd-shift-d</code></td><td>Split right · split down</td></tr>
+      <tr><td><code>cmd-shift-enter</code></td><td>Zoom the pane</td></tr>
+      <tr><td><code>cmd-]</code> · <code>cmd-[</code></td><td>Next / previous agent</td></tr>
+      <tr><td><code>cmd-f</code></td><td>Search screen + scrollback</td></tr>
+      <tr><td><code>cmd-/</code> · <code>cmd-,</code></td><td>Help · Settings</td></tr>
+    </table>
+    <ul class="b sm" style="flex:.7;">
+      <li>Every key is in <code>keys.json</code> — rebind anything</li>
+      <li>Click, drag, right-click menus all work</li>
+      <li>Shell keys (ctrl-c, ctrl-r…) stay with your shell</li>
+    </ul>
+  </div>
+  <aside class="notes">You can use it entirely with the mouse — click tabs, drag borders, right-click menus. But the keys are simple Mac shortcuts, no tmux prefix. The one to remember is cmd-shift-p: the command palette lists every command. All bindings live in keys.json, so you can rebind anything, and Herdr leaves the normal shell keys like ctrl-c and ctrl-r to your programs.</aside>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-title="Layouts, themes, light and dark">
+  <div class="kicker">Look &amp; feel</div>
+  <h2>Pick a layout. Pick a theme.</h2>
+  <div class="cards big" style="grid-template-columns: repeat(3, 1fr);">
+    <div class="card"><h3>Layouts</h3><p><b>Herdr</b> (sidebar), <b>Terminals</b> (tabs in the title bar), <b>Herdr 98</b> (yes, Windows 98). Community: Board, Chat, Mission, Pasture… <code>cmd-shift-l</code> to switch.</p></div>
+    <div class="card"><h3>Themes</h3><p>Graphite, Ink, Moss, <b>Paper</b> (light), Atom One Dark — or your own <code>themes/*.json</code>.</p></div>
+    <div class="card"><h3>Light / dark</h3><p>A layout can follow the <b>system appearance</b>: Paper by day, Graphite by night.</p></div>
+  </div>
+  <ul class="b sm" style="margin-top:40px;">
+    <li>Fonts, sizes, zoom, pane gaps, ligatures — all in <b>Settings › Look</b></li>
+  </ul>
+  <aside class="notes">Herdr ships three layouts: the default with a sidebar, a Terminals layout that looks like a classic tabbed terminal, and Herdr 98, a joke Windows 98 desktop that actually works. The community shares more on herdr.dev — like a Kanban board of agents. Themes include a light one, Paper, and a layout can follow your Mac's light/dark setting automatically.</aside>
+</section>
+
+<!-- 14 -->
+<section class="slide warm" data-title="Everything is a file — ask an agent to change it">
+  <div class="kicker">The twist</div>
+  <h2>The whole UI is files.<br>Ask your agent to change it.</h2>
+  <div class="row" style="align-items:flex-start;">
+<pre style="flex:.8; font-size:21px;">~/.config/herdr-app/
+├── <span class="o">AGENTS.md</span>    <span class="c"># the manual, for agents</span>
+├── settings.json
+├── keys.json
+├── layouts/      <span class="c"># the window</span>
+├── mods/         <span class="c"># panels (JavaScript)</span>
+└── themes/</pre>
+    <div class="col" style="flex:1; gap:22px;">
+      <ul class="b sm">
+        <li>Edit a file → the window <b>updates live</b></li>
+        <li><b>Mods</b>: small JS panels (native GPU UI, no web view)</li>
+        <li>Broken edit? Last good version stays; <code>ctrl-alt-shift-esc</code> resets</li>
+      </ul>
+      <div class="card" style="font-size:25px; line-height:1.4;"><span style="color:var(--orange); font-weight:700;">"</span>build a herdr mod that shows my PLAN.md next to you as a live checklist with a progress bar<span style="color:var(--orange); font-weight:700;">"</span></div>
+    </div>
+  </div>
+  <div class="credit">Prompt from the Herdr announcement demo, via flaviocopes.com/herdr</div>
+  <aside class="notes">This is the part that surprised me most. The whole interface — layout, keys, every panel — is plain files in ~/.config/herdr-app, and there's an AGENTS.md written for agents explaining all of it. So instead of hunting through preferences, I just ask Copilot: "give me a sidebar of my PRs" or "make it warmer", and the window changes live as it edits. Panels are called mods, small JavaScript files rendered natively. If something breaks, the last good version keeps running, and there's an escape-hatch key that resets the layout.</aside>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-title="Scriptable: herdr-app do + hc">
+  <div class="kicker">Automation</div>
+  <h2>Scriptable from any shell (or agent)</h2>
+<pre style="font-size:25px;"><span class="c"># open a tab with an agent and its first task</span>
+herdr-app do tab.new --name <span class="o">"fix login"</span> --argv <span class="o">'["copilot"]'</span> \
+  --task <span class="o">"look at the login bug"</span>
+
+herdr-app ls          <span class="c"># spaces, tabs, terminals (sub-agents under parents)</span>
+herdr-app commands    <span class="c"># every command and its arguments</span>
+herdr-app shot        <span class="c"># screenshot of the window</span>
+
+herdr-app --skill     <span class="c"># Agent Skill: how an agent drives the window</span>
+hc --skill            <span class="c"># Agent Skill: running &amp; coordinating agents</span></pre>
+  <ul class="b sm" style="margin-top:30px;">
+    <li>Keys, menus, mods and scripts all use <b>the same command list</b></li>
+  </ul>
+  <aside class="notes">Everything you can click is also a command. herdr-app do runs any of them — here, opening a tab with Copilot and its first task. That's how agents control the window too: herdr-app --skill and hc --skill print instructions written for agents. In fact, the screenshots of my window in this deck were taken with herdr-app shot.</aside>
+</section>
+
+<!-- 16 -->
+<section class="slide warm" data-title="Herdr vs regular terminals">
+  <div class="kicker">Compared to</div>
+  <h2 style="margin-bottom:24px;">vs. your terminal</h2>
+  <table class="cmp">
+    <tr><th></th><th>Terminal.app / iTerm2</th><th>Ghostty</th><th>Warp</th><th>tmux</th><th class="h">Herdr</th></tr>
+    <tr><td>Tabs &amp; splits</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="h y">yes</td></tr>
+    <tr><td>Survives closing the window</td><td class="n">no*</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td><td class="h y">yes</td></tr>
+    <tr><td>Knows agent status</td><td class="n">no</td><td class="n">no</td><td class="p">its own agent</td><td class="n">no</td><td class="h y">any agent</td></tr>
+    <tr><td>Sub-agents tree</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="h y">yes</td></tr>
+    <tr><td>Projects / worktrees as spaces</td><td class="n">no</td><td class="n">no</td><td class="p">partly</td><td class="p">sessions</td><td class="h y">yes</td></tr>
+    <tr><td>Remote machines in one view</td><td class="p">a tab each</td><td class="p">a tab each</td><td class="p">a tab each</td><td class="p">per server</td><td class="h y">yes</td></tr>
+    <tr><td>Mouse-native, no prefix key</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="n">prefix</td><td class="h y">yes</td></tr>
+    <tr><td>UI you change by editing files</td><td class="n">prefs</td><td class="p">config</td><td class="p">themes</td><td class="p">config</td><td class="h y">everything</td></tr>
+  </table>
+  <div style="font-size:17px; color:var(--muted); margin-top:14px;">* iTerm2 can do it through its tmux integration. Raw speed &amp; GPU rendering: Ghostty is excellent — Herdr isn't trying to beat it.</div>
+  <aside class="notes">A fair comparison. Every terminal has tabs and splits. tmux gives you persistence, but doesn't know what's running inside — to tmux, Copilot is just a process. Warp has AI built in, but it's Warp's agent; Herdr works with whichever agent CLI you already use. What Herdr adds is the agent layer: status, sub-agents, spaces per project and worktree, remote machines side by side. If you just want the fastest plain terminal, Ghostty or iTerm are great, and you can keep them.</aside>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-title="Herdr vs IDEs — and when to still use your IDE">
+  <div class="kicker">Compared to</div>
+  <h2 style="margin-bottom:30px;">vs. your IDE (VS Code, IntelliJ / PyCharm, Cursor)</h2>
+  <div class="cards" style="grid-template-columns: 1fr 1fr; flex:1;">
+    <div class="card" style="border-top:8px solid var(--orange);">
+      <h3>Herdr shines at</h3>
+      <ul class="b sm" style="margin-top:16px; gap:14px;">
+        <li><b>Many agents</b>, many repos, at once</li>
+        <li>Any CLI agent: Copilot, Claude, Codex…</li>
+        <li>Agents keep running when the window closes</li>
+        <li>Remote boxes &amp; worktrees side by side</li>
+        <li>Light: a terminal, not a whole IDE per repo</li>
+      </ul>
+    </div>
+    <div class="card" style="border-top:8px solid var(--ink);">
+      <h3>Still open your IDE for</h3>
+      <ul class="b sm" style="margin-top:16px; gap:14px;">
+        <li><b>Debugging</b> with breakpoints</li>
+        <li>Big <b>refactors</b>, rename across project</li>
+        <li>Code navigation, types, inspections</li>
+        <li>Reviewing a large diff in depth</li>
+        <li>In-editor completions</li>
+      </ul>
+    </div>
+  </div>
+  <div style="font-size:24px; color:var(--ink2); margin-top:24px;">Not either/or: <b>+ › Open in IntelliJ / PyCharm / VS Code</b> from the same space.</div>
+  <aside class="notes">Herdr is not an IDE, and doesn't try to be. VS Code and Cursor have agent panels too, but they're tied to one window per project and to the editor's own agent. Herdr is where I supervise agents across repos. When I need the debugger, a big refactor, or IntelliJ's inspections, I open the IDE — in our setup that's one click from the plus menu. Think: Herdr is the control room, the IDE is the workshop.</aside>
+</section>
+
+<!-- 18 -->
+<section class="slide warm" data-title="Honest limits">
+  <div class="kicker">Good to know</div>
+  <h2>What Herdr won't do for you</h2>
+  <ul class="b">
+    <li><b>Not isolation by itself</b>: agents in the same folder can clash → use worktrees</li>
+    <li><b>No shared memory</b>: agents share via files, git and <code>hc send</code></li>
+    <li><b>Not a task platform</b>: no issue DB, approval policies or audit trail</li>
+    <li><b>More agents = more coordination</b>: still plan, review, and own the merge</li>
+    <li>Reboot ≠ close: agents aren't restarted after a machine reboot</li>
+  </ul>
+  <div class="credit">Adapted from "Where Herdr is not the answer", flaviocopes.com/herdr</div>
+  <aside class="notes">Some honesty. Herdr organises agents; it doesn't make them smarter or safer. Two agents in the same checkout can still conflict, so use worktrees. Agents don't share memory. It's not a task tracker. And the human still decides what gets merged — a nicer dashboard doesn't replace review. Also, a reboot ends running programs; the layout comes back, the agents don't.</aside>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-title="Live: this deck was built in Herdr">
+  <div class="kicker">Meta demo</div>
+  <h2 style="margin-bottom:24px;">This deck was built by an agent… in Herdr</h2>
+  <div class="row">
+    <ul class="b sm" style="flex:.42;">
+      <li>Asked Copilot to build it</li>
+      <li>It started a <b>background sub-agent</b></li>
+      <li>Spinner in the tab = <b>working</b></li>
+      <li>Screenshot: <code>herdr-app shot</code></li>
+    </ul>
+    <div class="media"><img class="shot" src="assets/app-live.png" alt="Live Herdr window while this deck was being built"></div>
+  </div>
+  <aside class="notes">A real moment: this is my Herdr window while this very deck was being built. On the left, my spaces — one per repo — with each tab's agent underneath and a spinner on the one that's working. In the middle, Copilot CLI: I asked it to build a team presentation and it started a background agent to do the work, while I kept using the main one. On the right, the Changes panel. If time allows, switch to the live app here.</aside>
+</section>
+
+<!-- 20 -->
+<section class="slide warm" data-title="Our team setup: the Orca layout">
+  <div class="kicker">Our team setup</div>
+  <h2 style="margin-bottom:22px;">"Orca" — Herdr, set up for us</h2>
+  <div class="row" style="gap:44px;">
+    <ul class="b sm" style="flex:.62; gap:13px;">
+      <li style="font-size:24px;">Sidebar: <b>spaces</b> in colour groups + <b>agents &amp; sub-agents</b></li>
+      <li style="font-size:24px;"><b>GitHub</b>: PRs, issues, Actions (run workflows)</li>
+      <li style="font-size:24px;"><b>Jira</b> work items · <b>Kubernetes</b> (k9s per context)</li>
+      <li style="font-size:24px;"><b>Files</b> &amp; <b>Changes</b> panels</li>
+      <li style="font-size:24px;">Status bar: <b>Copilot / Claude usage</b> left</li>
+      <li style="font-size:24px;"><code>cmd-p</code> <b>Go to…</b> any space, tab, agent</li>
+      <li style="font-size:24px;">Daily <b>AWS SSO</b> login · <b>hibernate</b> idle spaces</li>
+      <li style="font-size:24px;">+ menu: open in <b>IntelliJ / PyCharm / VS Code</b></li>
+    </ul>
+    <div class="media"><img class="shot" src="assets/orca-preview.png" alt="Orca layout"></div>
+  </div>
+  <aside class="notes">This is the setup I use and share with the team, called Orca — based on a community layout and adapted for us. Left: GitHub, Jira, Kubernetes links, then spaces in coloured groups with their agents and sub-agents. GitHub panel: PRs, issues, and you can trigger Actions workflows. Jira: your work items. Kubernetes: pick a context and k9s opens in a tab. The status bar shows how much Copilot and Claude quota you have left. Cmd-P jumps anywhere. It also does the AWS SSO login each morning, and can hibernate spaces you're not using.</aside>
+</section>
+
+<!-- 21 -->
+<section class="slide" data-title="How to get started">
+  <div class="kicker">Try it today</div>
+  <h2 style="margin-bottom:26px;">How to get started</h2>
+  <div class="cards" style="grid-template-columns: repeat(3, 1fr);">
+    <div class="card"><div style="font-size:48px; font-weight:800; color:var(--red);">1</div><h3>Install</h3>
+      <pre style="font-size:16px; padding:16px 18px; border-radius:14px; white-space:pre-wrap; word-break:break-all;">curl -fsSL https://releases.herdr.dev/app/install.sh | sh</pre>
+      <p style="margin-top:10px; font-size:20px;">Apple Silicon Mac / Linux · or Herdr.dmg from herdr.dev</p></div>
+    <div class="card"><div style="font-size:48px; font-weight:800; color:var(--orange);">2</div><h3>First space</h3>
+      <p>Open Herdr → <b>New space</b> on a repo → <b>+</b> → start Copilot / Claude. Split a pane for tests.</p></div>
+    <div class="card"><div style="font-size:48px; font-weight:800; color:var(--yellow);">3</div><h3>Get our setup</h3>
+      <p>Tell your agent, in Herdr:</p>
+      <div style="font-family:var(--mono); font-size:16.5px; line-height:1.45; background:var(--warm); border-radius:14px; padding:14px 16px; margin-top:10px;">Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/kmaltcev/herdr-config/tree/main/share/orca</div></div>
+  </div>
+  <ul class="b sm" style="margin-top:30px; gap:12px;">
+    <li style="font-size:24px;">Needs: an agent CLI you're logged into · <code>gh</code> (GitHub), <code>twg</code> (Jira), <code>kubectl</code> + <code>k9s</code> for those panels</li>
+    <li style="font-size:24px;">Lost? <code>cmd-shift-p</code> palette · <code>cmd-/</code> help · <code>ctrl-alt-shift-esc</code> resets the layout</li>
+  </ul>
+  <aside class="notes">Three steps. One: install with the curl line, or the dmg from herdr.dev — it installs herdr-core too. Two: open it, create a space on one of your repos, hit plus and start your agent of choice. Three: if you want our setup, paste that one sentence to the agent running inside Herdr; it reads the manual and installs the Orca layout and its panels without touching your own layout. You'll need gh logged in for the GitHub panel, twg for Jira, and kubectl/k9s for Kubernetes. The repo is private-ish — ping me for access if the link 404s.</aside>
+</section>
+
+<!-- 22 -->
+<section class="slide ink" data-title="Thanks · credits & links">
+  <div class="circles" style="right:110px; top:110px; width:300px; height:190px;"><svg viewBox="0 0 152 96" style="width:100%;height:100%;display:block" aria-hidden="true"><circle cx="48" cy="48" r="48" fill="#EB001B"/><circle cx="104" cy="48" r="48" fill="#F79E1B"/><path d="M76 9.01A48 48 0 0 1 76 86.99A48 48 0 0 1 76 9.01Z" fill="#FF5F00"/></svg></div>
+  <div class="kicker">Questions?</div>
+  <h2 style="font-size:80px; color:#fff;">Thanks!</h2>
+  <ul class="b sm" style="gap:16px; margin-top:10px;">
+    <li style="color:#E5E0DA;"><b>herdr.dev</b> — downloads, docs, community layouts &amp; mods</li>
+    <li style="color:#E5E0DA;"><b>flaviocopes.com/herdr</b> — the guide this talk borrows from</li>
+    <li style="color:#E5E0DA;"><b>github.com/kmaltcev/herdr-config</b> — our Orca setup (share/orca)</li>
+    <li style="color:#E5E0DA;"><code style="background:#2A2926; color:#F3F0EE;">~/.config/herdr-app/AGENTS.md</code> — the full manual, on your machine</li>
+  </ul>
+  <div style="margin-top:auto; font-size:18px; color:#A9A49E; line-height:1.6;">
+    Credits — Images/videos: Flavio Copes, flaviocopes.com/herdr (intro video &amp; poster).
+    Orca layout based on VladTemp27's Orca, with mods by masahosono and munza. Herdr is open source (Apache 2.0).
+    Screenshots of the desktop app: taken with <code style="background:#2A2926; color:#F3F0EE;">herdr-app shot</code>.
+  </div>
+  <aside class="notes">That's it. Links are on the slide; the manual is literally on your disk after install. Credit to Flavio Copes, whose guide and video I borrowed from. Questions? If there's time, I'm happy to do a live tour.</aside>
+</section>
+
+</div>
+<div id="notes"><div class="t">Speaker notes</div><div id="notes-body"></div></div>
+
+<script>
+(function () {
+  const markSvg = '<svg viewBox="0 0 38 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#EB001B"/><circle cx="26" cy="12" r="12" fill="#F79E1B"/><path d="M19 2.2a12 12 0 0 1 0 19.6a12 12 0 0 1 0-19.6z" fill="#FF5F00"/></svg>';
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const deck = document.getElementById('deck');
+  const notes = document.getElementById('notes');
+  const notesBody = document.getElementById('notes-body');
+  const progress = document.getElementById('progress');
+  let i = 0;
+
+  slides.forEach((s, k) => {
+    const f = document.createElement('div');
+    f.className = 'footer';
+    f.innerHTML = '<span class="mark">' + markSvg + '</span><span>Herdr @ Dynamic Yield</span><span class="num">' + (k + 1) + ' / ' + slides.length + '</span>';
+    s.appendChild(f);
+    s.id = 's' + (k + 1);
+  });
+
+  function fit() {
+    const s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    deck.style.transform = 'scale(' + s + ') translate(-50%, -50%)';
+  }
+
+  function show(n, push) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => {
+      s.classList.toggle('active', k === i);
+      if (k !== i) s.querySelectorAll('video').forEach(v => v.pause());
+    });
+    const nn = slides[i].querySelector('.notes');
+    notesBody.textContent = nn ? nn.textContent.trim() : '';
+    progress.style.width = ((i + 1) / slides.length * 100) + '%';
+    document.title = (i + 1) + '. ' + (slides[i].dataset.title || '') + ' — Herdr @ Dynamic Yield';
+    if (push !== false && location.hash !== '#' + (i + 1)) history.replaceState(null, '', '#' + (i + 1));
+  }
+
+  function fromHash() {
+    const n = parseInt(location.hash.slice(1), 10);
+    return isNaN(n) ? 0 : n - 1;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); show(i - 1); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'f' || k === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+      else document.exitFullscreen && document.exitFullscreen();
+    }
+    else if (k === 'n' || k === 'N') notes.classList.toggle('on');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('video, a, #notes, pre, code')) return;
+    if (window.getSelection && String(window.getSelection())) return;
+    show(e.clientX < window.innerWidth / 3 ? i - 1 : i + 1);
+  });
+
+  window.addEventListener('hashchange', () => show(fromHash(), false));
+  window.addEventListener('resize', fit);
+  fit();
+  show(fromHash());
+  if (new URLSearchParams(location.search).has('notes')) notes.classList.add('on');
+})();
+</script>
+</body>
+</html>
